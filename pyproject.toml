@@ -9,6 +9,8 @@ dependencies = [
     "httpx2>=2.16",
     "psycopg[binary]>=3.2",
     "razorpay>=1.4",
+    "psycopg-pool>=3.2",
+    "pydantic-settings>=2.6",
 ]
 
 [dependency-groups]
@@ -42,6 +44,7 @@ testpaths = ["tests"]
 python_version = "3.12"
 mypy_path = "src"
 files = ["src", "tests"]
+plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
 module = ["razorpay", "razorpay.*"]
