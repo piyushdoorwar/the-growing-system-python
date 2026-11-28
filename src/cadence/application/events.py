@@ -1,21 +1,10 @@
-"""Domain events and an in-process event bus."""
+"""An in-process event bus for domain events."""
 
 import logging
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
-from datetime import datetime
 
 log = logging.getLogger("cadence.events")
-
-
-@dataclass(frozen=True, slots=True)
-class BookingConfirmed:
-    booking_id: int
-    customer_id: int
-    customer_email: str
-    provider_id: int
-    start: datetime
 
 
 type Handler = Callable[[object], Awaitable[None]]

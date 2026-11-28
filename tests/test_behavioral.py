@@ -3,10 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from cadence.application.events import (
-    BookingConfirmed,
-    EventBus,
-)
+from cadence.application.events import EventBus
 from cadence.application.pricing import (
     CorporateRates,
     RulePricing,
@@ -17,6 +14,7 @@ from cadence.application.reactions import (
     AwardLoyaltyPoints,
 )
 from cadence.domain import Customer, Service
+from cadence.domain.events import BookingConfirmed
 
 CUT = Service(1, "Cut", "haircut", 45, Decimal("40"))
 SATURDAY = datetime(2027, 3, 6, 14, tzinfo=UTC)
@@ -48,7 +46,7 @@ async def test_a_broken_listener_does_not_stop_the_others(
     bus.subscribe(BookingConfirmed, broken)
     bus.subscribe(BookingConfirmed, loyalty)
     await bus.publish(
-        BookingConfirmed(1, 42, "c@example.com", 3, SATURDAY)
+        BookingConfirmed(1, 42, 3, SATURDAY)
     )
     assert loyalty.points[42] == 10
     assert "reporting is down" in caplog.text

@@ -62,8 +62,14 @@ class BookingRow(Base):
     starts_at: Mapped[datetime]
     ends_at: Mapped[datetime]
     price: Mapped[Decimal]
+    currency: Mapped[str] = mapped_column(
+        String(3), default="USD"
+    )
     status: Mapped[str] = mapped_column(String(20))
     charge_id: Mapped[str] = mapped_column(String(100))
+    # Optimistic concurrency: every UPDATE checks
+    # and bumps this; a stale writer gets an error.
+    version: Mapped[int] = mapped_column(default=1)
 
     # Lazy by default. In async code, touching it
     # without loading it first raises. Good.
@@ -75,3 +81,4 @@ class BookingRow(Base):
         Index("ix_bookings_provider_start",
               "provider_id", "starts_at"),
     )
+    __mapper_args__ = {"version_id_col": version}

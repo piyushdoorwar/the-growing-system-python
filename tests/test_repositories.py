@@ -6,7 +6,7 @@ from sqlalchemy import event, select
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from cadence.domain import Booking
+from cadence.domain import Booking, Money, TimeSlot
 from cadence.infra.db import (
     BookingRow,
     CustomerRow,
@@ -29,9 +29,11 @@ async def seed(session: AsyncSession, n: int) -> None:
         session.add(CustomerRow(id=i + 1, name=f"Customer {i + 1}",
                                 email=f"c{i + 1}@example.com"))
         start = NINE + timedelta(minutes=30 * i)
-        await repo.add(Booking(i + 1, 7, 1, 1, start,
-                               start + timedelta(minutes=30),
-                               Decimal("40"), f"ch_{i}"))
+        await repo.add(Booking(
+            customer_id=i + 1, provider_id=7, location_id=1, service_id=1,
+            slot=TimeSlot(start, start + timedelta(minutes=30)),
+            price=Money(Decimal("40"), "usd"),
+        ))
     await session.commit()
 
 
@@ -64,3 +66,15 @@ async def test_schedule_is_one_query(session: AsyncSession) -> None:
     assert len(rows) == 30  # 09:00 to 23:30, 30-minute slots
     assert rows[0].customer_name == "Customer 1"
     assert len(statements) == 1
+
+
+async def test_round_trip_and_confirm(session: AsyncSession) -> None:
+    await seed(session, 1)
+    repo = SqlBookingRepository(session)
+    booking = await repo.get(1)
+    assert booking.price == Money(Decimal("40.00"), "USD")
+    booking.confirm("ch_77")
+    await repo.save(booking)
+    await session.commit()
+    again = await SqlBookingRepository(session).get(1)
+    assert again.status == "confirmed" and again.charge_id == "ch_77"

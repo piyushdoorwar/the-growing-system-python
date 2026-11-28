@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -8,7 +8,12 @@ from cadence.application.regions import (
     GatewayFactory,
     UnsupportedRegion,
 )
-from cadence.domain import Booking, PaymentResult
+from cadence.domain import (
+    Booking,
+    Money,
+    PaymentResult,
+    TimeSlot,
+)
 
 
 class Fake:
@@ -32,15 +37,13 @@ def test_builder_refuses_a_backwards_invite() -> None:
 
 def test_copy_for_date_keeps_time_and_length() -> None:
     first = Booking(
-        1, 2, 1, 3,
-        datetime(2027, 3, 6, 10, 30, tzinfo=UTC),
-        datetime(2027, 3, 6, 11, 15, tzinfo=UTC),
-        Decimal("40"), "ch_1",
+        customer_id=1, provider_id=2, location_id=1, service_id=3,
+        slot=TimeSlot(datetime(2027, 3, 6, 10, 30, tzinfo=UTC),
+                      datetime(2027, 3, 6, 11, 15, tzinfo=UTC)),
+        price=Money(Decimal("40"), "usd"),
     )
     next_week = first.copy_for_date(date(2027, 3, 13))
-    assert next_week.start.hour == 10
-    assert next_week.end - next_week.start == (
-        first.end - first.start
-    )
-    assert next_week.charge_id == ""
-    assert first.start.day == 6  # original untouched
+    assert next_week.slot.start.hour == 10
+    assert next_week.slot.end - next_week.slot.start == timedelta(minutes=45)
+    assert next_week.id is None and next_week.charge_id == ""
+    assert first.slot.start.day == 6  # original untouched

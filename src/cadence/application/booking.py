@@ -5,14 +5,12 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from cadence.application.clock import Clock
-from cadence.application.events import (
-    BookingConfirmed,
-    EventBus,
-)
+from cadence.application.events import EventBus
 from cadence.application.policies import policy_for
 from cadence.application.ports import (
     BookingRepository,
     PricingCalculator,
+    SlotTaken,
     UnitOfWork,
 )
 from cadence.application.regions import GatewayFactory
@@ -20,7 +18,9 @@ from cadence.domain import (
     Booking,
     Customer,
     Location,
+    Money,
     Service,
+    TimeSlot,
 )
 
 
@@ -79,41 +79,67 @@ class BookingService:
         if req.start < self._clock.now():
             return BookingResult.fail("In the past.")
         policy = policy_for(service.kind)
-        end = req.start + timedelta(
-            minutes=service.duration_minutes
-            + policy.buffer_minutes_after
+        slot = TimeSlot(
+            req.start,
+            req.start + timedelta(
+                minutes=service.duration_minutes
+                + policy.buffer_minutes_after
+            ),
         )
         if await self._repo.has_overlap(
-            req.provider_id, req.start, end
+            req.provider_id, slot.start, slot.end
         ):
             return BookingResult.fail("Slot taken.")
 
-        price = self._pricing.price_for(
-            service, req.start, customer
+        price = Money(
+            self._pricing.price_for(
+                service, req.start, customer
+            ),
+            location.currency,
         )
-        to_charge = price * policy.deposit_fraction
+        booking = Booking(
+            customer_id=customer.id,
+            provider_id=req.provider_id,
+            location_id=location.id,
+            service_id=service.id,
+            slot=slot,
+            price=price,
+        )
+        # 1. Reserve: hold the slot in a short
+        # transaction of its own. If another request
+        # won the race, the database says so here,
+        # before anyone's card is charged.
+        try:
+            await self._repo.add(booking)
+            await self._uow.commit()
+        except SlotTaken:
+            await self._uow.rollback()
+            return BookingResult.fail(
+                "That slot was just taken."
+            )
+
+        # 2. Pay.
+        to_charge = price.times(policy.deposit_fraction)
         gateway = self._gateways.for_region(
             location.region
         )
         payment = await gateway.charge(
-            to_charge, location.currency, req.card_token
+            to_charge.amount, location.currency,
+            req.card_token,
         )
+
+        # 3. Confirm, or let the slot go.
         if not payment.success:
+            booking.release()
+            await self._repo.save(booking)
+            await self._uow.commit()
             return BookingResult.fail("Card declined.")
+        booking.confirm(payment.charge_id)
+        await self._repo.save(booking)
+        await self._uow.commit()
 
-        booking = Booking(
-            req.customer_id, req.provider_id,
-            location.id, service.id, req.start, end,
-            price, payment.charge_id,
-        )
-        booking_id = await self._repo.add(booking)
-        await self._uow.commit()  # one transaction
-
-        # Announce it. Who listens is not our business.
-        await self._events.publish(
-            BookingConfirmed(
-                booking_id, customer.id, customer.email,
-                req.provider_id, req.start,
-            )
-        )
-        return BookingResult.ok(booking_id, price)
+        # Announce only what actually happened.
+        for event in booking.pull_events():
+            await self._events.publish(event)
+        assert booking.id is not None
+        return BookingResult.ok(booking.id, price.amount)

@@ -13,10 +13,7 @@ from sqlalchemy.ext.asyncio import (
 
 from cadence.api import bookings
 from cadence.application.clock import SystemClock
-from cadence.application.events import (
-    BookingConfirmed,
-    EventBus,
-)
+from cadence.application.events import EventBus
 from cadence.application.pricing import (
     RulePricing,
     member_discount,
@@ -25,9 +22,14 @@ from cadence.application.pricing import (
 )
 from cadence.application.reactions import (
     AwardLoyaltyPoints,
+    CustomerDirectory,
     SendConfirmation,
 )
+from cadence.domain.events import BookingConfirmed
 from cadence.infra.email import EmailNotifier
+from cadence.infra.repositories import (
+    SqlCustomerDirectory,
+)
 from cadence.infra.wrappers import CachingPricing
 from cadence.settings import Settings
 
@@ -41,9 +43,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with httpx2.AsyncClient(timeout=10) as http:
         app.state.settings = settings
         app.state.http = http
-        app.state.sessions = async_sessionmaker(
+        sessions = async_sessionmaker(
             engine, expire_on_commit=False
         )
+        app.state.sessions = sessions
         app.state.clock = SystemClock()
         # app lifetime, so the cache outlives requests
         app.state.pricing = CachingPricing(
@@ -55,7 +58,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 ]
             )
         )
-        app.state.events = build_events(settings)
+        app.state.events = build_events(
+            settings, SqlCustomerDirectory(sessions)
+        )
         app.state.razorpay = razorpay.Client(
             auth=(
                 settings.razorpay_key_id,
@@ -65,11 +70,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
 
 
-def build_events(settings: Settings) -> EventBus:
+def build_events(
+    settings: Settings, customers: CustomerDirectory
+) -> EventBus:
     events = EventBus()
     email = EmailNotifier(settings.smtp_host)
     events.subscribe(
-        BookingConfirmed, SendConfirmation(email)
+        BookingConfirmed,
+        SendConfirmation(email, customers),
     )
     events.subscribe(
         BookingConfirmed, AwardLoyaltyPoints()

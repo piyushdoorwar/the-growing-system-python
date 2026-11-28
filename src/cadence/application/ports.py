@@ -22,10 +22,21 @@ class UnitOfWork(Protocol):
     async def rollback(self) -> None: ...
 
 
+class SlotTaken(Exception):
+    """Another booking holds this slot."""
+
+
 class BookingRepository(Protocol):
     """Talks to storage. Answers to the database team."""
 
-    async def add(self, booking: Booking) -> int: ...
+    async def add(self, booking: Booking) -> None:
+        """Stage a new booking and give it an id.
+        Raises SlotTaken if the database refuses."""
+        ...
+
+    async def save(self, booking: Booking) -> None: ...
+
+    async def get(self, booking_id: int) -> Booking: ...
 
     async def has_overlap(
         self, provider_id: int, start: datetime,
