@@ -18,6 +18,7 @@ async def create_booking(
         req,
         await catalog.service(req.service_id),
         await catalog.customer(req.customer_id),
+        await catalog.location(req.location_id),
     )
     if not result.success:
         raise HTTPException(409, result.error)

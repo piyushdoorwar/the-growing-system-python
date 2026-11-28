@@ -4,10 +4,12 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx2
+import razorpay
 from fastapi import FastAPI
 from psycopg_pool import AsyncConnectionPool
 
 from cadence.api import bookings
+from cadence.services.clock import SystemClock
 from cadence.settings import Settings
 
 
@@ -23,6 +25,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = settings
         app.state.http = http
         app.state.pool = pool
+        app.state.clock = SystemClock()
+        app.state.razorpay = razorpay.Client(
+            auth=(
+                settings.razorpay_key_id,
+                settings.razorpay_secret.get_secret_value(),
+            )
+        )
         yield
 
 

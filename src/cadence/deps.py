@@ -13,9 +13,14 @@ from cadence.infra.postgres import (
     PostgresBookingRepository,
     PostgresCatalog,
 )
+from cadence.infra.razorpay_gateway import (
+    RazorpayGateway,
+)
 from cadence.infra.stripe import StripeGateway
 from cadence.services.booking import BookingService
+from cadence.services.clock import Clock
 from cadence.services.pricing import WeekendPricing
+from cadence.services.regions import GatewayFactory
 from cadence.settings import Settings
 
 # ---- app lifetime: built once, in lifespan ----
@@ -29,6 +34,27 @@ def get_settings(request: Request) -> Settings:
 def get_http(request: Request) -> httpx2.AsyncClient:
     http: httpx2.AsyncClient = request.app.state.http
     return http
+
+
+def get_clock(request: Request) -> Clock:
+    clock: Clock = request.app.state.clock
+    return clock
+
+
+def get_gateways(request: Request) -> GatewayFactory:
+    http = request.app.state.http
+    settings = request.app.state.settings
+    stripe = StripeGateway(
+        http, settings.stripe_key.get_secret_value()
+    )
+    india = RazorpayGateway(request.app.state.razorpay)
+    return GatewayFactory(
+        {
+            "US": lambda: stripe,
+            "GB": lambda: stripe,
+            "IN": lambda: india,
+        }
+    )
 
 
 # ---- request lifetime: one per request ----
@@ -50,15 +76,24 @@ def get_catalog(conn: Conn) -> PostgresCatalog:
     return PostgresCatalog(conn)
 
 
+Gateways = Annotated[
+    GatewayFactory, Depends(get_gateways)
+]
+ClockDep = Annotated[Clock, Depends(get_clock)]
+
+
 def get_booking_service(
-    conn: Conn, http: Http, settings: SettingsDep
+    conn: Conn,
+    gateways: Gateways,
+    clock: ClockDep,
+    settings: SettingsDep,
 ) -> BookingService:
-    key = settings.stripe_key.get_secret_value()
     return BookingService(
         PostgresBookingRepository(conn),
         WeekendPricing(),
-        StripeGateway(http, key),
+        gateways,
         EmailNotifier(settings.smtp_host),
+        clock,
     )
 
 

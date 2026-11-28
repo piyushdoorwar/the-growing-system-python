@@ -4,7 +4,12 @@ from datetime import datetime
 
 import psycopg
 
-from cadence.domain import Booking, Customer, Service
+from cadence.domain import (
+    Booking,
+    Customer,
+    Location,
+    Service,
+)
 
 
 class PostgresBookingRepository:
@@ -76,3 +81,16 @@ class PostgresCatalog:
         if row is None:
             raise LookupError(f"customer {customer_id}")
         return Customer(*row)
+
+    async def location(
+        self, location_id: int
+    ) -> Location:
+        cur = await self._conn.execute(
+            "SELECT id, name, region, currency"
+            " FROM locations WHERE id = %s",
+            (location_id,),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            raise LookupError(f"location {location_id}")
+        return Location(*row)

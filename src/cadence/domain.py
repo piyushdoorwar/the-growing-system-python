@@ -1,7 +1,7 @@
 """Plain data the booking flow passes around."""
 
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import date, datetime
 from decimal import Decimal
 
 
@@ -22,6 +22,14 @@ class Customer:
 
 
 @dataclass(frozen=True, slots=True)
+class Location:
+    id: int
+    name: str
+    region: str  # "US", "IN", "GB"
+    currency: str  # "usd", "inr", "gbp"
+
+
+@dataclass(frozen=True, slots=True)
 class Booking:
     customer_id: int
     provider_id: int
@@ -30,6 +38,18 @@ class Booking:
     end: datetime
     price: Decimal
     charge_id: str
+
+    def copy_for_date(self, day: date) -> "Booking":
+        """Prototype: same booking, another day."""
+        start = datetime.combine(
+            day, self.start.timetz()
+        )
+        return replace(
+            self,
+            start=start,
+            end=start + (self.end - self.start),
+            charge_id="",
+        )
 
 
 @dataclass(frozen=True, slots=True)

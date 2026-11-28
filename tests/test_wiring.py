@@ -4,7 +4,6 @@ between requests, and must be shared within one."""
 from itertools import count
 from typing import Any
 
-import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -12,6 +11,8 @@ from pydantic import ValidationError
 
 from cadence import deps
 from cadence.deps import Bookings, Catalog
+from cadence.services.clock import SystemClock
+from cadence.services.regions import GatewayFactory
 from cadence.settings import Settings
 
 _ids = count(1)
@@ -40,9 +41,10 @@ def make_app() -> FastAPI:
         }
 
     app.dependency_overrides[deps.get_conn] = fake_conn
-    app.dependency_overrides[deps.get_http] = (
-        lambda: httpx2.AsyncClient()
+    app.dependency_overrides[deps.get_gateways] = (
+        lambda: GatewayFactory({})
     )
+    app.dependency_overrides[deps.get_clock] = SystemClock
     app.dependency_overrides[deps.get_settings] = (
         lambda: Settings(
             database_url="postgresql://test",

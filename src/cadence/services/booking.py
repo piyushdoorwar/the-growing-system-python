@@ -6,18 +6,25 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from cadence.domain import Booking, Customer, Service
+from cadence.domain import (
+    Booking,
+    Customer,
+    Location,
+    Service,
+)
+from cadence.services.clock import Clock
 from cadence.services.policies import policy_for
 from cadence.services.ports import (
     BookingRepository,
     Notifier,
-    PaymentGateway,
     PricingCalculator,
 )
+from cadence.services.regions import GatewayFactory
 
 
 class BookingRequest(BaseModel):
     customer_id: int
+    location_id: int
     provider_id: int
     service_id: int
     start: datetime
@@ -47,20 +54,25 @@ class BookingService:
         self,
         repo: BookingRepository,
         pricing: PricingCalculator,
-        payments: PaymentGateway,
+        gateways: GatewayFactory,
         notifier: Notifier,
+        clock: Clock,
     ) -> None:
         self._repo = repo
         self._pricing = pricing
-        self._payments = payments
+        self._gateways = gateways
         self._notifier = notifier
+        self._clock = clock
 
     async def create_booking(
         self,
         req: BookingRequest,
         service: Service,
         customer: Customer,
+        location: Location,
     ) -> BookingResult:
+        if req.start < self._clock.now():
+            return BookingResult.fail("In the past.")
         policy = policy_for(service.kind)
         end = req.start + timedelta(
             minutes=service.duration_minutes
@@ -75,8 +87,11 @@ class BookingService:
             service, req.start, customer
         )
         to_charge = price * policy.deposit_fraction
-        payment = await self._payments.charge(
-            to_charge, "usd", req.card_token
+        gateway = self._gateways.for_region(
+            location.region
+        )
+        payment = await gateway.charge(
+            to_charge, location.currency, req.card_token
         )
         if not payment.success:
             return BookingResult.fail("Card declined.")

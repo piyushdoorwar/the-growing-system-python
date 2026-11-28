@@ -16,6 +16,8 @@ class Settings(BaseSettings):
 
     database_url: str
     stripe_key: SecretStr
+    razorpay_key_id: str = ""
+    razorpay_secret: SecretStr = SecretStr("")
     smtp_host: str = "localhost"
     default_currency: str = "USD"
     deposit_percent: Decimal = Decimal("0.25")
