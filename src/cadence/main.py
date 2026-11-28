@@ -30,6 +30,7 @@ from cadence.infra.email import EmailNotifier
 from cadence.infra.repositories import (
     SqlCustomerDirectory,
 )
+from cadence.infra.resilience import CircuitBreaker
 from cadence.infra.wrappers import CachingPricing
 from cadence.settings import Settings
 
@@ -48,6 +49,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         app.state.sessions = sessions
         app.state.clock = SystemClock()
+        # app lifetime: the breaker must remember
+        # failures across requests
+        app.state.stripe_breaker = CircuitBreaker()
         # app lifetime, so the cache outlives requests
         app.state.pricing = CachingPricing(
             RulePricing(

@@ -16,7 +16,7 @@ from cadence.infra.wrappers import (
 
 
 class Gateway:
-    async def charge(self, amount, currency, token):  # type: ignore[no-untyped-def]
+    async def charge(self, amount, currency, token, idempotency_key=""):  # type: ignore[no-untyped-def]
         return PaymentResult.ok("ch_9")
 
 

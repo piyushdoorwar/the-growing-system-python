@@ -16,3 +16,10 @@ class BookingConfirmed:
 class BookingCancelled:
     booking_id: int
     customer_id: int
+
+
+# For turning stored messages back into events.
+EVENT_TYPES: dict[str, type] = {
+    t.__name__: t
+    for t in (BookingConfirmed, BookingCancelled)
+}

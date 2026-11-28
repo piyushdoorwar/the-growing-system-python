@@ -21,7 +21,7 @@ class RazorpayGateway:
 
     async def charge(
         self, amount: Decimal, currency: str,
-        card_token: str,
+        card_token: str, idempotency_key: str = "",
     ) -> PaymentResult:
         if amount <= 0:
             return PaymentResult.declined("bad amount")

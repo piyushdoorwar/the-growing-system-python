@@ -22,7 +22,6 @@ from cadence.application.booking import (
     BookingService,
 )
 from cadence.application.clock import SystemClock
-from cadence.application.events import EventBus
 from cadence.application.pricing import RulePricing
 from cadence.application.regions import GatewayFactory
 from cadence.domain import (
@@ -31,6 +30,7 @@ from cadence.domain import (
     PaymentResult,
     Service,
 )
+from cadence.infra.outbox import SqlOutbox
 from cadence.infra.repositories import (
     SqlBookingRepository,
 )
@@ -61,7 +61,7 @@ async def engine(migrated: None) -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(URL)
     async with engine.begin() as conn:
         await conn.execute(text(
-            "TRUNCATE bookings, customers, services, locations"
+            "TRUNCATE outbox, bookings, customers, services, locations"
         ))
         for sql in [
             "INSERT INTO locations VALUES (1, 'SoHo', 'US', 'usd')",
@@ -79,7 +79,7 @@ class CountingGateway:
     def __init__(self) -> None:
         self.charges = 0
 
-    async def charge(self, amount, currency, token):  # type: ignore[no-untyped-def]
+    async def charge(self, amount, currency, token, idempotency_key=""):  # type: ignore[no-untyped-def]
         self.charges += 1
         await asyncio.sleep(0.05)  # Stripe takes a moment
         return PaymentResult.ok(f"ch_{self.charges}")
@@ -105,7 +105,7 @@ async def test_two_customers_one_slot(engine: AsyncEngine, blind: bool) -> None:
                 repo.has_overlap = never  # type: ignore[method-assign, assignment]
             service = BookingService(
                 session, repo,
-                RulePricing([]), factory, EventBus(),
+                RulePricing([]), factory, SqlOutbox(session),
                 SystemClock(),
             )
             req = BookingRequest(customer_id, 1, 7, 1, SLOT, "tok")

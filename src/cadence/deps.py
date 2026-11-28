@@ -25,6 +25,7 @@ from cadence.application.validation import (
     Check,
     SlotInFuture,
 )
+from cadence.infra.outbox import SqlOutbox
 from cadence.infra.razorpay_gateway import (
     RazorpayGateway,
 )
@@ -32,6 +33,10 @@ from cadence.infra.reports import RevenueByLocationHandler
 from cadence.infra.repositories import (
     SqlBookingRepository,
     SqlCatalog,
+)
+from cadence.infra.resilience import (
+    GuardedGateway,
+    RetryingGateway,
 )
 from cadence.infra.stripe import StripeGateway
 from cadence.infra.wrappers import LoggingPaymentGateway
@@ -69,8 +74,14 @@ def get_gateways(request: Request) -> GatewayFactory:
     http = request.app.state.http
     settings = request.app.state.settings
     stripe = LoggingPaymentGateway(
-        StripeGateway(
-            http, settings.stripe_key.get_secret_value()
+        GuardedGateway(
+            RetryingGateway(
+                StripeGateway(
+                    http,
+                    settings.stripe_key.get_secret_value(),
+                )
+            ),
+            request.app.state.stripe_breaker,
         )
     )
     india = LoggingPaymentGateway(
@@ -122,14 +133,13 @@ def get_booking_service(
     gateways: Gateways,
     clock: ClockDep,
     pricing: Pricing,
-    events: Events,
 ) -> BookingService:
     return BookingService(
         session,
         SqlBookingRepository(session),
         pricing,
         gateways,
-        events,
+        SqlOutbox(session),
         clock,
     )
 

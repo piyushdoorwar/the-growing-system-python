@@ -5,10 +5,10 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from cadence.application.clock import Clock
-from cadence.application.events import EventBus
 from cadence.application.policies import policy_for
 from cadence.application.ports import (
     BookingRepository,
+    Outbox,
     PricingCalculator,
     SlotTaken,
     UnitOfWork,
@@ -59,14 +59,14 @@ class BookingService:
         repo: BookingRepository,
         pricing: PricingCalculator,
         gateways: GatewayFactory,
-        events: EventBus,
+        outbox: Outbox,
         clock: Clock,
     ) -> None:
         self._uow = uow
         self._repo = repo
         self._pricing = pricing
         self._gateways = gateways
-        self._events = events
+        self._outbox = outbox
         self._clock = clock
 
     async def create_booking(
@@ -126,6 +126,7 @@ class BookingService:
         payment = await gateway.charge(
             to_charge.amount, location.currency,
             req.card_token,
+            idempotency_key=f"booking-{booking.id}",
         )
 
         # 3. Confirm, or let the slot go.
@@ -136,10 +137,10 @@ class BookingService:
             return BookingResult.fail("Card declined.")
         booking.confirm(payment.charge_id)
         await self._repo.save(booking)
-        await self._uow.commit()
-
-        # Announce only what actually happened.
+        # Saved in the same transaction as the
+        # booking: both happen, or neither does.
         for event in booking.pull_events():
-            await self._events.publish(event)
+            await self._outbox.add(event)
+        await self._uow.commit()
         assert booking.id is not None
         return BookingResult.ok(booking.id, price.amount)

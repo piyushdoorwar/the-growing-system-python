@@ -16,15 +16,16 @@ class StripeGateway:
 
     async def charge(
         self, amount: Decimal, currency: str,
-        card_token: str,
+        card_token: str, idempotency_key: str = "",
     ) -> PaymentResult:
         if amount <= 0:
             return PaymentResult.declined("bad amount")
+        headers = {"Authorization": f"Bearer {self._key}"}
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
         resp = await self._http.post(
             "https://api.stripe.com/v1/charges",
-            headers={
-                "Authorization": f"Bearer {self._key}"
-            },
+            headers=headers,
             data={
                 "amount": str(int(amount * 100)),
                 "currency": currency,

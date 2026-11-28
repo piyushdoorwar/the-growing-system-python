@@ -46,11 +46,14 @@ class FakeGateway:
     def __init__(self, approve: bool = True) -> None:
         self.approve = approve
         self.charges: list[tuple[Decimal, str]] = []
+        self.keys: list[str] = []
 
     async def charge(
-        self, amount: Decimal, currency: str, card_token: str
+        self, amount: Decimal, currency: str, card_token: str,
+        idempotency_key: str = "",
     ) -> PaymentResult:
         self.charges.append((amount, currency))
+        self.keys.append(idempotency_key)
         if self.approve:
             return PaymentResult.ok(f"ch_{len(self.charges)}")
         return PaymentResult.declined()
@@ -62,3 +65,11 @@ class FixedClock:
 
     def now(self) -> datetime:
         return self._now
+
+
+class FakeOutbox:
+    def __init__(self) -> None:
+        self.events: list[object] = []
+
+    async def add(self, event: object) -> None:
+        self.events.append(event)

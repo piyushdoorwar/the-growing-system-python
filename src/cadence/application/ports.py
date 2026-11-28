@@ -58,9 +58,10 @@ class PaymentGateway(Protocol):
 
     async def charge(
         self, amount: Decimal, currency: str,
-        card_token: str,
+        card_token: str, idempotency_key: str = "",
     ) -> PaymentResult:
-        """Charge a card.
+        """Charge a card. The same idempotency_key
+        never charges twice, so retries are safe.
 
         The promise every gateway keeps:
         - Returns a PaymentResult. A decline is a
@@ -71,6 +72,13 @@ class PaymentGateway(Protocol):
           result, not an exception.
         """
         ...
+
+
+class Outbox(Protocol):
+    """Messages to send, saved in the same
+    transaction as the change that caused them."""
+
+    async def add(self, event: object) -> None: ...
 
 
 class RefundGateway(Protocol):

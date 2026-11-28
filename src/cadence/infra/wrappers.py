@@ -27,12 +27,13 @@ class LoggingPaymentGateway:
 
     async def charge(
         self, amount: Decimal, currency: str,
-        card_token: str,
+        card_token: str, idempotency_key: str = "",
     ) -> PaymentResult:
         started = time.perf_counter()
         log.info("charging %s %s", amount, currency)
         result = await self._inner.charge(
-            amount, currency, card_token
+            amount, currency, card_token,
+            idempotency_key,
         )
         ms = (time.perf_counter() - started) * 1000
         log.info(
