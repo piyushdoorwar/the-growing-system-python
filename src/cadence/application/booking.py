@@ -103,8 +103,8 @@ class BookingService:
 
         booking = Booking(
             req.customer_id, req.provider_id,
-            service.id, req.start, end, price,
-            payment.charge_id,
+            location.id, service.id, req.start, end,
+            price, payment.charge_id,
         )
         booking_id = await self._repo.add(booking)
         await self._uow.commit()  # one transaction

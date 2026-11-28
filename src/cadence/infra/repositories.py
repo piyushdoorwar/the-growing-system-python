@@ -35,6 +35,7 @@ class SqlBookingRepository:
         row = BookingRow(
             customer_id=booking.customer_id,
             provider_id=booking.provider_id,
+            location_id=booking.location_id,
             service_id=booking.service_id,
             starts_at=booking.start,
             ends_at=booking.end,

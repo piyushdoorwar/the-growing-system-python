@@ -10,12 +10,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cadence.application.booking import BookingService
 from cadence.application.clock import Clock
+from cadence.application.commands import (
+    CreateBooking,
+    CreateBookingHandler,
+    RevenueByLocation,
+    timing,
+    validation,
+)
+from cadence.application.dispatch import Dispatcher
 from cadence.application.events import EventBus
 from cadence.application.ports import PricingCalculator
 from cadence.application.regions import GatewayFactory
+from cadence.application.validation import (
+    Check,
+    SlotInFuture,
+)
 from cadence.infra.razorpay_gateway import (
     RazorpayGateway,
 )
+from cadence.infra.reports import RevenueByLocationHandler
 from cadence.infra.repositories import (
     SqlBookingRepository,
     SqlCatalog,
@@ -122,6 +135,35 @@ def get_booking_service(
 
 
 Catalog = Annotated[SqlCatalog, Depends(get_catalog)]
+
 Bookings = Annotated[
     BookingService, Depends(get_booking_service)
+]
+
+
+def get_dispatcher(
+    session: Session,
+    bookings: Bookings,
+    catalog: Catalog,
+    clock: ClockDep,
+) -> Dispatcher:
+    """Built per request: its handlers hold the
+    request's session."""
+    checks: list[Check] = [SlotInFuture(clock)]
+    dispatcher = Dispatcher(
+        behaviours=[timing, validation(checks)]
+    )
+    dispatcher.register(
+        CreateBooking,
+        CreateBookingHandler(catalog, bookings),
+    )
+    dispatcher.register(
+        RevenueByLocation,
+        RevenueByLocationHandler(session),
+    )
+    return dispatcher
+
+
+Mediator = Annotated[
+    Dispatcher, Depends(get_dispatcher)
 ]

@@ -32,7 +32,7 @@ def test_builder_refuses_a_backwards_invite() -> None:
 
 def test_copy_for_date_keeps_time_and_length() -> None:
     first = Booking(
-        1, 2, 3,
+        1, 2, 1, 3,
         datetime(2027, 3, 6, 10, 30, tzinfo=UTC),
         datetime(2027, 3, 6, 11, 15, tzinfo=UTC),
         Decimal("40"), "ch_1",

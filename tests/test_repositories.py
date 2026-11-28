@@ -10,6 +10,7 @@ from cadence.domain import Booking
 from cadence.infra.db import (
     BookingRow,
     CustomerRow,
+    LocationRow,
     ServiceRow,
 )
 from cadence.infra.repositories import (
@@ -20,6 +21,7 @@ NINE = datetime(2027, 3, 8, 9, tzinfo=UTC)
 
 
 async def seed(session: AsyncSession, n: int) -> None:
+    session.add(LocationRow(id=1, name="Pune", region="IN", currency="inr"))
     session.add(ServiceRow(id=1, name="Cut", kind="haircut",
                            duration_minutes=30, price=Decimal("40")))
     repo = SqlBookingRepository(session)
@@ -27,7 +29,7 @@ async def seed(session: AsyncSession, n: int) -> None:
         session.add(CustomerRow(id=i + 1, name=f"Customer {i + 1}",
                                 email=f"c{i + 1}@example.com"))
         start = NINE + timedelta(minutes=30 * i)
-        await repo.add(Booking(i + 1, 7, 1, start,
+        await repo.add(Booking(i + 1, 7, 1, 1, start,
                                start + timedelta(minutes=30),
                                Decimal("40"), f"ch_{i}"))
     await session.commit()

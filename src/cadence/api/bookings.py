@@ -3,24 +3,29 @@
 from fastapi import APIRouter, HTTPException
 
 from cadence.api.schemas import BookingIn, BookingOut
-from cadence.deps import Bookings, Catalog
+from cadence.application.booking import BookingResult
+from cadence.application.commands import (
+    CreateBooking,
+    Invalid,
+    RevenueByLocation,
+    RevenueRow,
+)
+from cadence.deps import Mediator
 
-router = APIRouter(prefix="/api/bookings")
+router = APIRouter(prefix="/api")
 
 
-@router.post("", status_code=201)
+@router.post("/bookings", status_code=201)
 async def create_booking(
-    body: BookingIn,
-    bookings: Bookings,
-    catalog: Catalog,
+    body: BookingIn, mediator: Mediator
 ) -> BookingOut:
     req = body.to_request()
-    result = await bookings.create_booking(
-        req,
-        await catalog.service(req.service_id),
-        await catalog.customer(req.customer_id),
-        await catalog.location(req.location_id),
-    )
+    try:
+        result: BookingResult = await mediator.send(
+            CreateBooking(req)
+        )
+    except Invalid as e:
+        raise HTTPException(422, str(e)) from None
     if not result.success:
         raise HTTPException(409, result.error)
     assert result.booking_id and result.price
@@ -29,3 +34,13 @@ async def create_booking(
         price=result.price,
         start=req.start,
     )
+
+
+@router.get("/reports/revenue/{year}/{month}")
+async def revenue(
+    year: int, month: int, mediator: Mediator
+) -> list[RevenueRow]:
+    rows: list[RevenueRow] = await mediator.send(
+        RevenueByLocation(year, month)
+    )
+    return rows

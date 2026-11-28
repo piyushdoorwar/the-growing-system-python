@@ -53,6 +53,9 @@ class BookingRow(Base):
         ForeignKey("customers.id")
     )
     provider_id: Mapped[int]
+    location_id: Mapped[int] = mapped_column(
+        ForeignKey("locations.id")
+    )
     service_id: Mapped[int] = mapped_column(
         ForeignKey("services.id")
     )

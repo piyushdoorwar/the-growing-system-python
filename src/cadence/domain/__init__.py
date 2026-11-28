@@ -34,6 +34,7 @@ class Location:
 class Booking:
     customer_id: int
     provider_id: int
+    location_id: int
     service_id: int
     start: datetime
     end: datetime
