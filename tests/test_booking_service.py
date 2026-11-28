@@ -43,7 +43,7 @@ def request(service: Service = CUT) -> BookingRequest:
     return BookingRequest(ASHA.id, PUNE.id, 7, service.id, MONDAY_10, "tok")
 
 
-async def test_taken_slot_is_rejected_and_card_is_not_charged() -> None:
+async def test_taken_slot_means_no_charge() -> None:
     repo, gateway = FakeBookingRepository(overlap=True), FakeGateway()
     service, _ = make(repo, gateway)
 
