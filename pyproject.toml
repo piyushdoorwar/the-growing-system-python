@@ -8,6 +8,7 @@ dependencies = [
     "pydantic>=2.14",
     "httpx2>=2.16",
     "psycopg[binary]>=3.2",
+    "razorpay>=1.4",
 ]
 
 [dependency-groups]
@@ -40,4 +41,8 @@ testpaths = ["tests"]
 [tool.mypy]
 python_version = "3.12"
 mypy_path = "src"
-packages = ["cadence"]
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["razorpay", "razorpay.*"]
+ignore_missing_imports = true

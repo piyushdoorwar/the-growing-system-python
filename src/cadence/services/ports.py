@@ -8,6 +8,7 @@ from cadence.domain import (
     Booking,
     Customer,
     PaymentResult,
+    RefundResult,
     Service,
 )
 
@@ -38,7 +39,27 @@ class PaymentGateway(Protocol):
     async def charge(
         self, amount: Decimal, currency: str,
         card_token: str,
-    ) -> PaymentResult: ...
+    ) -> PaymentResult:
+        """Charge a card.
+
+        The promise every gateway keeps:
+        - Returns a PaymentResult. A decline is a
+          result, never an exception.
+        - success is True only if money moved.
+        - On success, charge_id can be refunded.
+        - Bad input (zero, negative) is a failed
+          result, not an exception.
+        """
+        ...
+
+
+class RefundGateway(Protocol):
+    """Gives money back. For the admin screen."""
+
+    async def refund(
+        self, charge_id: str,
+        amount: Decimal | None = None,
+    ) -> RefundResult: ...
 
 
 class Notifier(Protocol):

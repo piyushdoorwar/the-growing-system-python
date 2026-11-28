@@ -37,3 +37,18 @@ class PaymentResult:
     success: bool
     charge_id: str = ""
     error: str = ""
+
+    @classmethod
+    def ok(cls, charge_id: str) -> "PaymentResult":
+        return cls(True, charge_id)
+
+    @classmethod
+    def declined(cls, why: str = "") -> "PaymentResult":
+        return cls(False, error=why or "declined")
+
+
+@dataclass(frozen=True, slots=True)
+class RefundResult:
+    success: bool
+    refund_id: str = ""
+    error: str = ""
