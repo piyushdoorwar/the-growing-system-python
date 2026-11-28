@@ -8,7 +8,6 @@ import httpx2
 from fastapi import Depends, Request
 from psycopg import AsyncConnection
 
-from cadence.infra.email import EmailNotifier
 from cadence.infra.postgres import (
     PostgresBookingRepository,
     PostgresCatalog,
@@ -20,6 +19,7 @@ from cadence.infra.stripe import StripeGateway
 from cadence.infra.wrappers import LoggingPaymentGateway
 from cadence.services.booking import BookingService
 from cadence.services.clock import Clock
+from cadence.services.events import EventBus
 from cadence.services.ports import PricingCalculator
 from cadence.services.regions import GatewayFactory
 from cadence.settings import Settings
@@ -40,6 +40,11 @@ def get_http(request: Request) -> httpx2.AsyncClient:
 def get_pricing(request: Request) -> PricingCalculator:
     pricing: PricingCalculator = request.app.state.pricing
     return pricing
+
+
+def get_events(request: Request) -> EventBus:
+    events: EventBus = request.app.state.events
+    return events
 
 
 def get_clock(request: Request) -> Clock:
@@ -90,6 +95,7 @@ Gateways = Annotated[
     GatewayFactory, Depends(get_gateways)
 ]
 ClockDep = Annotated[Clock, Depends(get_clock)]
+Events = Annotated[EventBus, Depends(get_events)]
 Pricing = Annotated[
     PricingCalculator, Depends(get_pricing)
 ]
@@ -100,13 +106,13 @@ def get_booking_service(
     gateways: Gateways,
     clock: ClockDep,
     pricing: Pricing,
-    settings: SettingsDep,
+    events: Events,
 ) -> BookingService:
     return BookingService(
         PostgresBookingRepository(conn),
         pricing,
         gateways,
-        EmailNotifier(settings.smtp_host),
+        events,
         clock,
     )
 

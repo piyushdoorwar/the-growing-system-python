@@ -19,6 +19,7 @@ class Customer:
     id: int
     email: str
     is_member: bool = False
+    corporate_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -9,9 +9,23 @@ from fastapi import FastAPI
 from psycopg_pool import AsyncConnectionPool
 
 from cadence.api import bookings
+from cadence.infra.email import EmailNotifier
 from cadence.infra.wrappers import CachingPricing
 from cadence.services.clock import SystemClock
-from cadence.services.pricing import WeekendPricing
+from cadence.services.events import (
+    BookingConfirmed,
+    EventBus,
+)
+from cadence.services.pricing import (
+    RulePricing,
+    member_discount,
+    off_peak,
+    weekend_surcharge,
+)
+from cadence.services.reactions import (
+    AwardLoyaltyPoints,
+    SendConfirmation,
+)
 from cadence.settings import Settings
 
 
@@ -30,8 +44,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.clock = SystemClock()
         # app lifetime, so the cache outlives requests
         app.state.pricing = CachingPricing(
-            WeekendPricing()
+            RulePricing(
+                [
+                    weekend_surcharge,
+                    off_peak,
+                    member_discount,
+                ]
+            )
         )
+        app.state.events = build_events(settings)
         app.state.razorpay = razorpay.Client(
             auth=(
                 settings.razorpay_key_id,
@@ -39,6 +60,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             )
         )
         yield
+
+
+def build_events(settings: Settings) -> EventBus:
+    events = EventBus()
+    email = EmailNotifier(settings.smtp_host)
+    events.subscribe(
+        BookingConfirmed, SendConfirmation(email)
+    )
+    events.subscribe(
+        BookingConfirmed, AwardLoyaltyPoints()
+    )
+    return events
 
 
 def create_app() -> FastAPI:

@@ -13,10 +13,13 @@ from cadence.domain import (
     Service,
 )
 from cadence.services.clock import Clock
+from cadence.services.events import (
+    BookingConfirmed,
+    EventBus,
+)
 from cadence.services.policies import policy_for
 from cadence.services.ports import (
     BookingRepository,
-    Notifier,
     PricingCalculator,
 )
 from cadence.services.regions import GatewayFactory
@@ -55,13 +58,13 @@ class BookingService:
         repo: BookingRepository,
         pricing: PricingCalculator,
         gateways: GatewayFactory,
-        notifier: Notifier,
+        events: EventBus,
         clock: Clock,
     ) -> None:
         self._repo = repo
         self._pricing = pricing
         self._gateways = gateways
-        self._notifier = notifier
+        self._events = events
         self._clock = clock
 
     async def create_booking(
@@ -103,9 +106,11 @@ class BookingService:
         )
         booking_id = await self._repo.add(booking)
 
-        await self._notifier.send(
-            customer,
-            "Your booking is confirmed",
-            f"See you at {req.start:%a %d %b, %H:%M}.",
+        # Announce it. Who listens is not our business.
+        await self._events.publish(
+            BookingConfirmed(
+                booking_id, customer.id, customer.email,
+                req.provider_id, req.start,
+            )
         )
         return BookingResult.ok(booking_id, price)
