@@ -2,18 +2,19 @@
 
 from fastapi import APIRouter, HTTPException
 
+from cadence.api.schemas import BookingIn, BookingOut
 from cadence.deps import Bookings, Catalog
-from cadence.services.booking import BookingRequest
 
 router = APIRouter(prefix="/api/bookings")
 
 
-@router.post("")
+@router.post("", status_code=201)
 async def create_booking(
-    req: BookingRequest,
+    body: BookingIn,
     bookings: Bookings,
     catalog: Catalog,
-) -> dict[str, object]:
+) -> BookingOut:
+    req = body.to_request()
     result = await bookings.create_booking(
         req,
         await catalog.service(req.service_id),
@@ -22,7 +23,9 @@ async def create_booking(
     )
     if not result.success:
         raise HTTPException(409, result.error)
-    return {
-        "id": result.booking_id,
-        "price": result.price,
-    }
+    assert result.booking_id and result.price
+    return BookingOut(
+        id=result.booking_id,
+        price=result.price,
+        start=req.start,
+    )

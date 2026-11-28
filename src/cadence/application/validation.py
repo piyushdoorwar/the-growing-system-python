@@ -2,8 +2,8 @@
 
 from collections.abc import Awaitable, Callable, Sequence
 
-from cadence.services.booking import BookingRequest
-from cadence.services.clock import Clock
+from cadence.application.booking import BookingRequest
+from cadence.application.clock import Clock
 
 # A check returns None if happy, or an error that
 # stops the chain.

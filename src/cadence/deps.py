@@ -8,6 +8,11 @@ import httpx2
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from cadence.application.booking import BookingService
+from cadence.application.clock import Clock
+from cadence.application.events import EventBus
+from cadence.application.ports import PricingCalculator
+from cadence.application.regions import GatewayFactory
 from cadence.infra.razorpay_gateway import (
     RazorpayGateway,
 )
@@ -17,11 +22,6 @@ from cadence.infra.repositories import (
 )
 from cadence.infra.stripe import StripeGateway
 from cadence.infra.wrappers import LoggingPaymentGateway
-from cadence.services.booking import BookingService
-from cadence.services.clock import Clock
-from cadence.services.events import EventBus
-from cadence.services.ports import PricingCalculator
-from cadence.services.regions import GatewayFactory
 from cadence.settings import Settings
 
 # ---- app lifetime: built once, in lifespan ----

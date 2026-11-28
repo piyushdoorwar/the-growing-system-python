@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
-from cadence.services.ports import (
+from cadence.application.ports import (
     Notifier,
     PaymentGateway,
 )

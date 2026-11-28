@@ -3,18 +3,20 @@ from decimal import Decimal
 
 import pytest
 
-from cadence.domain import Customer, Service
-from cadence.services.events import (
+from cadence.application.events import (
     BookingConfirmed,
     EventBus,
 )
-from cadence.services.pricing import (
+from cadence.application.pricing import (
     CorporateRates,
     RulePricing,
     member_discount,
     weekend_surcharge,
 )
-from cadence.services.reactions import AwardLoyaltyPoints
+from cadence.application.reactions import (
+    AwardLoyaltyPoints,
+)
+from cadence.domain import Customer, Service
 
 CUT = Service(1, "Cut", "haircut", 45, Decimal("40"))
 SATURDAY = datetime(2027, 3, 6, 14, tzinfo=UTC)

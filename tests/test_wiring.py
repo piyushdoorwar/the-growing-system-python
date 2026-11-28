@@ -10,11 +10,11 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from cadence import deps
+from cadence.application.clock import SystemClock
+from cadence.application.events import EventBus
+from cadence.application.pricing import RulePricing
+from cadence.application.regions import GatewayFactory
 from cadence.deps import Bookings, Catalog
-from cadence.services.clock import SystemClock
-from cadence.services.events import EventBus
-from cadence.services.pricing import RulePricing
-from cadence.services.regions import GatewayFactory
 from cadence.settings import Settings
 
 _ids = count(1)

@@ -19,6 +19,7 @@ dev = [
     "pytest>=8",
     "pytest-asyncio>=1.0",
     "aiosqlite>=0.21",
+    "import-linter>=2.3",
     "ruff>=0.14",
     "mypy>=1.18",
 ]
@@ -56,3 +57,31 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 module = ["razorpay", "razorpay.*"]
 ignore_missing_imports = true
+
+[tool.importlinter]
+root_package = "cadence"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers point inward"
+type = "layers"
+layers = [
+    "cadence.main",
+    "cadence.api",
+    "cadence.deps",
+    "cadence.infra",
+    "cadence.application",
+    "cadence.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "The core knows no frameworks"
+type = "forbidden"
+source_modules = ["cadence.domain", "cadence.application"]
+forbidden_modules = [
+    "fastapi",
+    "pydantic",
+    "sqlalchemy",
+    "httpx2",
+    "razorpay",
+]

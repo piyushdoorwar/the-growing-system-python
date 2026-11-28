@@ -2,25 +2,25 @@ from datetime import UTC, datetime
 
 import pytest
 
-from cadence.domain import Customer
-from cadence.services.booking import BookingRequest
-from cadence.services.clock import SystemClock
-from cadence.services.lifecycle import (
-    BookingStatus as S,
-)
-from cadence.services.lifecycle import (
-    InvalidTransition,
-    move,
-)
-from cadence.services.notifications import (
+from cadence.application.booking import BookingRequest
+from cadence.application.clock import SystemClock
+from cadence.application.notifications import (
     Confirmation,
     SentLog,
 )
-from cadence.services.validation import (
+from cadence.application.validation import (
     Check,
     NotBanned,
     SlotInFuture,
     run_checks,
+)
+from cadence.domain import Customer
+from cadence.domain.lifecycle import (
+    BookingStatus as S,
+)
+from cadence.domain.lifecycle import (
+    InvalidTransition,
+    move,
 )
 
 

@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from cadence.services.policies import policy_for
+from cadence.application.policies import policy_for
 
 
 def test_massage_needs_a_twenty_minute_buffer() -> None:

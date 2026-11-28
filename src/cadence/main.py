@@ -12,23 +12,23 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from cadence.api import bookings
-from cadence.infra.email import EmailNotifier
-from cadence.infra.wrappers import CachingPricing
-from cadence.services.clock import SystemClock
-from cadence.services.events import (
+from cadence.application.clock import SystemClock
+from cadence.application.events import (
     BookingConfirmed,
     EventBus,
 )
-from cadence.services.pricing import (
+from cadence.application.pricing import (
     RulePricing,
     member_discount,
     off_peak,
     weekend_surcharge,
 )
-from cadence.services.reactions import (
+from cadence.application.reactions import (
     AwardLoyaltyPoints,
     SendConfirmation,
 )
+from cadence.infra.email import EmailNotifier
+from cadence.infra.wrappers import CachingPricing
 from cadence.settings import Settings
 
 

@@ -4,29 +4,28 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from pydantic import BaseModel
-
+from cadence.application.clock import Clock
+from cadence.application.events import (
+    BookingConfirmed,
+    EventBus,
+)
+from cadence.application.policies import policy_for
+from cadence.application.ports import (
+    BookingRepository,
+    PricingCalculator,
+    UnitOfWork,
+)
+from cadence.application.regions import GatewayFactory
 from cadence.domain import (
     Booking,
     Customer,
     Location,
     Service,
 )
-from cadence.services.clock import Clock
-from cadence.services.events import (
-    BookingConfirmed,
-    EventBus,
-)
-from cadence.services.policies import policy_for
-from cadence.services.ports import (
-    BookingRepository,
-    PricingCalculator,
-    UnitOfWork,
-)
-from cadence.services.regions import GatewayFactory
 
 
-class BookingRequest(BaseModel):
+@dataclass(frozen=True, slots=True)
+class BookingRequest:
     customer_id: int
     location_id: int
     provider_id: int

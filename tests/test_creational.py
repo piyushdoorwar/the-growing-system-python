@@ -3,12 +3,12 @@ from decimal import Decimal
 
 import pytest
 
-from cadence.domain import Booking, PaymentResult
-from cadence.services.messages import MessageBuilder
-from cadence.services.regions import (
+from cadence.application.messages import MessageBuilder
+from cadence.application.regions import (
     GatewayFactory,
     UnsupportedRegion,
 )
+from cadence.domain import Booking, PaymentResult
 
 
 class Fake:

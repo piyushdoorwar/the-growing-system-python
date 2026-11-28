@@ -4,14 +4,14 @@ the protocol it is supposed to satisfy."""
 import httpx2
 import razorpay
 
+from cadence.application.ports import (
+    PaymentGateway,
+    RefundGateway,
+)
 from cadence.infra.razorpay_gateway import (
     RazorpayGateway,
 )
 from cadence.infra.stripe import StripeGateway
-from cadence.services.ports import (
-    PaymentGateway,
-    RefundGateway,
-)
 
 
 def test_adapters_fit_their_seams() -> None:
