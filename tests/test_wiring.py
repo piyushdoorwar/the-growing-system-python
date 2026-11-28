@@ -20,13 +20,13 @@ from cadence.settings import Settings
 _ids = count(1)
 
 
-class FakeConn:
+class FakeSession:
     def __init__(self) -> None:
         self.n = next(_ids)
 
 
-async def fake_conn() -> Any:
-    yield FakeConn()
+async def fake_session() -> Any:
+    yield FakeSession()
 
 
 def make_app() -> FastAPI:
@@ -38,11 +38,11 @@ def make_app() -> FastAPI:
     ) -> dict[str, int]:
         repo = bookings._repo
         return {
-            "service": repo._conn.n,  # type: ignore[attr-defined]
-            "catalog": catalog._conn.n,  # type: ignore[attr-defined]
+            "service": repo._session.n,  # type: ignore[attr-defined]
+            "catalog": catalog._session.n,  # type: ignore[attr-defined]
         }
 
-    app.dependency_overrides[deps.get_conn] = fake_conn
+    app.dependency_overrides[deps.get_session] = fake_session
     app.dependency_overrides[deps.get_gateways] = (
         lambda: GatewayFactory({})
     )
@@ -60,7 +60,7 @@ def make_app() -> FastAPI:
     return app
 
 
-def test_one_connection_per_request() -> None:
+def test_one_session_per_request() -> None:
     client = TestClient(make_app())
     first = client.get("/probe").json()
     second = client.get("/probe").json()

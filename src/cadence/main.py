@@ -6,7 +6,10 @@ from contextlib import asynccontextmanager
 import httpx2
 import razorpay
 from fastapi import FastAPI
-from psycopg_pool import AsyncConnectionPool
+from sqlalchemy.ext.asyncio import (
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from cadence.api import bookings
 from cadence.infra.email import EmailNotifier
@@ -32,15 +35,15 @@ from cadence.settings import Settings
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings()  # fails fast if invalid
-    async with (
-        httpx2.AsyncClient(timeout=10) as http,
-        AsyncConnectionPool(
-            settings.database_url, open=False
-        ) as pool,
-    ):
+    engine = create_async_engine(
+        settings.database_url, pool_size=10
+    )
+    async with httpx2.AsyncClient(timeout=10) as http:
         app.state.settings = settings
         app.state.http = http
-        app.state.pool = pool
+        app.state.sessions = async_sessionmaker(
+            engine, expire_on_commit=False
+        )
         app.state.clock = SystemClock()
         # app lifetime, so the cache outlives requests
         app.state.pricing = CachingPricing(

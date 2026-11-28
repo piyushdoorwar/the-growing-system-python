@@ -14,6 +14,7 @@ class Settings(BaseSettings):
         env_prefix="CADENCE_", env_file=".env"
     )
 
+    # e.g. postgresql+asyncpg://cadence@db/cadence
     database_url: str
     stripe_key: SecretStr
     razorpay_key_id: str = ""

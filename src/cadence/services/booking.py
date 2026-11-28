@@ -21,6 +21,7 @@ from cadence.services.policies import policy_for
 from cadence.services.ports import (
     BookingRepository,
     PricingCalculator,
+    UnitOfWork,
 )
 from cadence.services.regions import GatewayFactory
 
@@ -55,12 +56,14 @@ class BookingResult:
 class BookingService:
     def __init__(
         self,
+        uow: UnitOfWork,
         repo: BookingRepository,
         pricing: PricingCalculator,
         gateways: GatewayFactory,
         events: EventBus,
         clock: Clock,
     ) -> None:
+        self._uow = uow
         self._repo = repo
         self._pricing = pricing
         self._gateways = gateways
@@ -105,6 +108,7 @@ class BookingService:
             payment.charge_id,
         )
         booking_id = await self._repo.add(booking)
+        await self._uow.commit()  # one transaction
 
         # Announce it. Who listens is not our business.
         await self._events.publish(

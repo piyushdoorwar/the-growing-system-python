@@ -6,14 +6,14 @@ from typing import Annotated
 
 import httpx2
 from fastapi import Depends, Request
-from psycopg import AsyncConnection
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from cadence.infra.postgres import (
-    PostgresBookingRepository,
-    PostgresCatalog,
-)
 from cadence.infra.razorpay_gateway import (
     RazorpayGateway,
+)
+from cadence.infra.repositories import (
+    SqlBookingRepository,
+    SqlCatalog,
 )
 from cadence.infra.stripe import StripeGateway
 from cadence.infra.wrappers import LoggingPaymentGateway
@@ -75,20 +75,23 @@ def get_gateways(request: Request) -> GatewayFactory:
 # ---- request lifetime: one per request ----
 
 
-async def get_conn(
+async def get_session(
     request: Request,
-) -> AsyncIterator[AsyncConnection]:
-    async with request.app.state.pool.connection() as c:
-        yield c
+) -> AsyncIterator[AsyncSession]:
+    async with request.app.state.sessions() as session:
+        yield session  # closed (and rolled back if
+        # never committed) when the request ends
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 Http = Annotated[httpx2.AsyncClient, Depends(get_http)]
-Conn = Annotated[AsyncConnection, Depends(get_conn)]
+Session = Annotated[
+    AsyncSession, Depends(get_session)
+]
 
 
-def get_catalog(conn: Conn) -> PostgresCatalog:
-    return PostgresCatalog(conn)
+def get_catalog(session: Session) -> SqlCatalog:
+    return SqlCatalog(session)
 
 
 Gateways = Annotated[
@@ -102,14 +105,15 @@ Pricing = Annotated[
 
 
 def get_booking_service(
-    conn: Conn,
+    session: Session,
     gateways: Gateways,
     clock: ClockDep,
     pricing: Pricing,
     events: Events,
 ) -> BookingService:
     return BookingService(
-        PostgresBookingRepository(conn),
+        session,
+        SqlBookingRepository(session),
         pricing,
         gateways,
         events,
@@ -117,7 +121,7 @@ def get_booking_service(
     )
 
 
-Catalog = Annotated[PostgresCatalog, Depends(get_catalog)]
+Catalog = Annotated[SqlCatalog, Depends(get_catalog)]
 Bookings = Annotated[
     BookingService, Depends(get_booking_service)
 ]

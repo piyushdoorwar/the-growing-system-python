@@ -13,6 +13,15 @@ from cadence.domain import (
 )
 
 
+class UnitOfWork(Protocol):
+    """Commits everything staged, or nothing.
+    An AsyncSession already is one."""
+
+    async def commit(self) -> None: ...
+
+    async def rollback(self) -> None: ...
+
+
 class BookingRepository(Protocol):
     """Talks to storage. Answers to the database team."""
 
