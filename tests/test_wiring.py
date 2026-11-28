@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from cadence import deps
 from cadence.deps import Bookings, Catalog
 from cadence.services.clock import SystemClock
+from cadence.services.pricing import WeekendPricing
 from cadence.services.regions import GatewayFactory
 from cadence.settings import Settings
 
@@ -45,6 +46,7 @@ def make_app() -> FastAPI:
         lambda: GatewayFactory({})
     )
     app.dependency_overrides[deps.get_clock] = SystemClock
+    app.dependency_overrides[deps.get_pricing] = WeekendPricing
     app.dependency_overrides[deps.get_settings] = (
         lambda: Settings(
             database_url="postgresql://test",

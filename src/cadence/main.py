@@ -9,7 +9,9 @@ from fastapi import FastAPI
 from psycopg_pool import AsyncConnectionPool
 
 from cadence.api import bookings
+from cadence.infra.wrappers import CachingPricing
 from cadence.services.clock import SystemClock
+from cadence.services.pricing import WeekendPricing
 from cadence.settings import Settings
 
 
@@ -26,6 +28,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.http = http
         app.state.pool = pool
         app.state.clock = SystemClock()
+        # app lifetime, so the cache outlives requests
+        app.state.pricing = CachingPricing(
+            WeekendPricing()
+        )
         app.state.razorpay = razorpay.Client(
             auth=(
                 settings.razorpay_key_id,

@@ -17,9 +17,10 @@ from cadence.infra.razorpay_gateway import (
     RazorpayGateway,
 )
 from cadence.infra.stripe import StripeGateway
+from cadence.infra.wrappers import LoggingPaymentGateway
 from cadence.services.booking import BookingService
 from cadence.services.clock import Clock
-from cadence.services.pricing import WeekendPricing
+from cadence.services.ports import PricingCalculator
 from cadence.services.regions import GatewayFactory
 from cadence.settings import Settings
 
@@ -36,6 +37,11 @@ def get_http(request: Request) -> httpx2.AsyncClient:
     return http
 
 
+def get_pricing(request: Request) -> PricingCalculator:
+    pricing: PricingCalculator = request.app.state.pricing
+    return pricing
+
+
 def get_clock(request: Request) -> Clock:
     clock: Clock = request.app.state.clock
     return clock
@@ -44,10 +50,14 @@ def get_clock(request: Request) -> Clock:
 def get_gateways(request: Request) -> GatewayFactory:
     http = request.app.state.http
     settings = request.app.state.settings
-    stripe = StripeGateway(
-        http, settings.stripe_key.get_secret_value()
+    stripe = LoggingPaymentGateway(
+        StripeGateway(
+            http, settings.stripe_key.get_secret_value()
+        )
     )
-    india = RazorpayGateway(request.app.state.razorpay)
+    india = LoggingPaymentGateway(
+        RazorpayGateway(request.app.state.razorpay)
+    )
     return GatewayFactory(
         {
             "US": lambda: stripe,
@@ -80,17 +90,21 @@ Gateways = Annotated[
     GatewayFactory, Depends(get_gateways)
 ]
 ClockDep = Annotated[Clock, Depends(get_clock)]
+Pricing = Annotated[
+    PricingCalculator, Depends(get_pricing)
+]
 
 
 def get_booking_service(
     conn: Conn,
     gateways: Gateways,
     clock: ClockDep,
+    pricing: Pricing,
     settings: SettingsDep,
 ) -> BookingService:
     return BookingService(
         PostgresBookingRepository(conn),
-        WeekendPricing(),
+        pricing,
         gateways,
         EmailNotifier(settings.smtp_host),
         clock,
