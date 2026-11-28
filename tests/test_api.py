@@ -75,3 +75,9 @@ async def test_naive_times_are_refused_at_the_door(client) -> None:  # type: ign
     http, _ = client
     resp = await http.post("/api/bookings", json={**BODY, "start": "2027-03-08T10:00:00"})
     assert resp.status_code == 422
+
+
+async def test_ready_checks_the_database(client) -> None:  # type: ignore[no-untyped-def]
+    http, _ = client
+    assert (await http.get("/health/live")).json() == {"status": "ok"}
+    assert (await http.get("/health/ready")).status_code == 200

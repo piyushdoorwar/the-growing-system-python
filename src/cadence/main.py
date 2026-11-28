@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from cadence.api import bookings
+from cadence.api import bookings, health
 from cadence.application.clock import SystemClock
 from cadence.application.events import EventBus
 from cadence.application.pricing import (
@@ -92,6 +92,7 @@ def build_events(
 def create_app() -> FastAPI:
     app = FastAPI(title="Cadence", lifespan=lifespan)
     app.include_router(bookings.router)
+    app.include_router(health.router)
     return app
 
 
