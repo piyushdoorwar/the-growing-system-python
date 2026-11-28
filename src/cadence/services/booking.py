@@ -1,20 +1,23 @@
-"""The booking service: the logic, moved out of HTTP."""
+"""BookingService: the booking policy, nothing else."""
 
-import smtplib
-from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
-from email.message import EmailMessage
 
-import httpx2
-import psycopg
 from pydantic import BaseModel
+
+from cadence.domain import Booking, Customer, Service
+from cadence.services.policies import policy_for
+from cadence.services.ports import (
+    BookingRepository,
+    Notifier,
+    PaymentGateway,
+    PricingCalculator,
+)
 
 
 class BookingRequest(BaseModel):
     customer_id: int
-    customer_email: str
     provider_id: int
     service_id: int
     start: datetime
@@ -28,83 +31,66 @@ class BookingResult:
     price: Decimal | None = None
     error: str | None = None
 
+    @classmethod
+    def ok(
+        cls, booking_id: int, price: Decimal
+    ) -> "BookingResult":
+        return cls(True, booking_id, price)
 
-def _fail(error: str) -> BookingResult:
-    return BookingResult(False, error=error)
+    @classmethod
+    def fail(cls, error: str) -> "BookingResult":
+        return cls(False, error=error)
 
 
 class BookingService:
-    def __init__(self, config: Mapping[str, str]) -> None:
-        self._config = config
+    def __init__(
+        self,
+        repo: BookingRepository,
+        pricing: PricingCalculator,
+        payments: PaymentGateway,
+        notifier: Notifier,
+    ) -> None:
+        self._repo = repo
+        self._pricing = pricing
+        self._payments = payments
+        self._notifier = notifier
 
     async def create_booking(
-        self, req: BookingRequest
+        self,
+        req: BookingRequest,
+        service: Service,
+        customer: Customer,
     ) -> BookingResult:
-        if req.customer_id <= 0:
-            return _fail("Bad customer.")
-        if req.start < datetime.now(UTC):
-            return _fail("In the past.")
-
-        dsn = self._config["DATABASE_URL"]
-        conn = psycopg.connect(dsn)
-        row = conn.execute(
-            "SELECT price, duration_minutes"
-            " FROM services WHERE id = %s",
-            (req.service_id,),
-        ).fetchone()
-        if row is None:
-            return _fail("No service.")
-        price: Decimal = row[0]
-        end = req.start + timedelta(minutes=row[1])
-
-        overlap = conn.execute(
-            """SELECT count(*) FROM bookings
-               WHERE provider_id = %s
-                 AND status <> 'cancelled'
-                 AND %s < ends_at AND %s > starts_at""",
-            (req.provider_id, req.start, end),
-        ).fetchone()
-        if overlap and overlap[0] > 0:
-            return _fail("Slot taken.")
-
-        if req.start.weekday() >= 5:
-            price = price * Decimal("1.20")
-
-        key = self._config["STRIPE_KEY"]
-        resp = httpx2.post(
-            "https://api.stripe.com/v1/charges",
-            headers={"Authorization": f"Bearer {key}"},
-            data={
-                "amount": str(int(price * 100)),
-                "currency": "usd",
-                "source": req.card_token,
-            },
+        policy = policy_for(service.kind)
+        end = req.start + timedelta(
+            minutes=service.duration_minutes
+            + policy.buffer_minutes_after
         )
-        if resp.status_code != 200:
-            return _fail("Declined.")
+        if await self._repo.has_overlap(
+            req.provider_id, req.start, end
+        ):
+            return BookingResult.fail("Slot taken.")
 
-        booking = conn.execute(
-            """INSERT INTO bookings
-                 (customer_id, provider_id, service_id,
-                  starts_at, ends_at, price, status,
-                  charge_id)
-               VALUES (%s, %s, %s, %s, %s, %s,
-                       'confirmed', %s)
-               RETURNING id""",
-            (req.customer_id, req.provider_id,
-             req.service_id, req.start, end, price,
-             resp.json()["id"]),
-        ).fetchone()
-        conn.commit()
-        assert booking is not None
+        price = self._pricing.price_for(
+            service, req.start, customer
+        )
+        to_charge = price * policy.deposit_fraction
+        payment = await self._payments.charge(
+            to_charge, "usd", req.card_token
+        )
+        if not payment.success:
+            return BookingResult.fail("Card declined.")
 
-        mail = EmailMessage()
-        mail["From"] = "no-reply@cadence.app"
-        mail["To"] = req.customer_email
-        mail["Subject"] = "Your booking is confirmed"
-        mail.set_content(f"See you at {req.start}.")
-        host = self._config["SMTP_HOST"]
-        with smtplib.SMTP(host) as smtp:
-            smtp.send_message(mail)
+        booking = Booking(
+            req.customer_id, req.provider_id,
+            service.id, req.start, end, price,
+            payment.charge_id,
+        )
+        booking_id = await self._repo.add(booking)
 
-        return BookingResult(True, booking[0], price)
+        await self._notifier.send(
+            customer,
+            "Your booking is confirmed",
+            f"See you at {req.start:%a %d %b, %H:%M}.",
+        )
+        return BookingResult.ok(booking_id, price)
